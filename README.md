@@ -105,3 +105,17 @@
 • Сгенерировать промпты для нейросетей (Midjourney / Leonardo), чтобы быстро сделать графику товаров и полок без дизайнера
 Копирование…
 # Shelf-Sort
+---
+
+## Как открыть проект (Unity)
+
+1. Unity Hub → **Add** → выберите папку репозитория (нужен **Unity 2022.3 LTS**, например 2022.3.45f1 — версия зафиксирована в `ProjectSettings/ProjectVersion.txt`).
+2. Дождитесь импорта (пакеты: только `com.unity.ugui`).
+3. Меню **Shelf Sort → Create Boot Scene** создаст `Assets/Scenes/Boot.unity` и добавит его в Build Settings.
+4. **Play** — игра стартует из любого сцены (авто-бутстрап `RuntimeInitializeOnLoadMethod`).
+
+Полезное:
+- `node tools/generate_levels.mjs` — перегенерация уровней + `docs/BALANCE.md`; `--check` — валидация.
+- **Shelf Sort → Validate Levels** — самопроверка генератора внутри Unity.
+- Язык: RU/EN переключается в меню и в паузе (сохраняется).
+- Реклама/IAP/аналитика работают на mock-сервисах; подключение SDK описано в `docs/ARCHITECTURE.md`.
