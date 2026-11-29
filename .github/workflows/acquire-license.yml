@@ -55,8 +55,11 @@ jobs:
 
       - name: Check credentials
         run: |
-          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
-            echo "::error::Set the UNITY_EMAIL and UNITY_PASSWORD repository secrets first (Settings → Secrets and variables → Actions), then re-run this workflow."
+          miss=""
+          [ -z "$UNITY_EMAIL" ] && miss="$miss UNITY_EMAIL"
+          [ -z "$UNITY_PASSWORD" ] && miss="$miss UNITY_PASSWORD"
+          if [ -n "$miss" ]; then
+            echo "::error::Missing repository secrets:$miss — create them with exactly these names (case-sensitive) in Settings → Secrets and variables → Actions, then re-run this workflow."
             exit 1
           fi
 
@@ -66,7 +69,7 @@ jobs:
           set -uo pipefail
           set +e
           UNITY_USERNAME="$UNITY_EMAIL" UNITY_PASSWORD="$UNITY_PASSWORD" \
-            unity-cli activate-license --license personal
+            unity-cli activate-license --license personal --verbose
           RC=$?
           set -e
           echo "activation rc=$RC"
