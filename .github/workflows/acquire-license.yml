@@ -49,12 +49,10 @@ jobs:
             "$UNITY_IMAGE" \
             -c '
               unity-editor -batchmode -nographics -createManualActivationFile -quit -logfile /project/alf.log || true
-              found=0
-              for f in $(find /project /root /home /tmp /opt /var -maxdepth 6 -name "*.alf" 2>/dev/null); do
-                cp -v "$f" /project/ && found=1
-              done
-              if [ "$found" != "1" ]; then echo "NO ALF PRODUCED" >&2; exit 1; fi
-              ls -la /project/*.alf
+              echo "DIAG: unity-editor done, search:"
+              find /project /root /home /tmp /opt /var -name "*.alf" 2>/dev/null
+              find /project /root /home /tmp /opt /var -name "*.alf" -exec cp -f {} /project/ \; 2>/dev/null || true
+              ls -la /project/*.alf 2>/dev/null || { echo "NO ALF PRODUCED" >&2; exit 1; }
             '
           ls -la ./*.alf
 
