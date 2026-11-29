@@ -1,0 +1,47 @@
+name: Tests (no Unity license needed)
+
+# Fast feedback while Unity licensing is being sorted out: validates the
+# level-content pipeline and C# syntax without the Unity editor.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'arena/**'
+    paths:
+      - .github/workflows/test.yml
+      - tools/**
+      - 'Assets/**/*.cs'
+      - Assets/Resources/Levels/**
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Levels + C# syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Validate level pipeline (generate + replay 50 levels)
+        run: node tools/generate_levels.mjs --check
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install tree-sitter
+        run: python3 -m pip install --quiet tree_sitter tree_sitter_c_sharp
+
+      - name: C# syntax check
+        run: python3 tools/check_syntax.py
