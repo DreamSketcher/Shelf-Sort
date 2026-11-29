@@ -122,10 +122,11 @@
 
 ## CI-сборка (GitHub Actions, без компьютера)
 
-- **Build** — WebGL и Android APK через `game-ci/unity-builder@v4`; требует секрет `UNITY_LICENSE`.
-- **Get Unity activation file (.alf)** — генерирует `.alf` в облаке (нужен только клик *Run workflow*);
-  файл-артефакт активируется на `license.unity3d.com/manual` в любом браузере (подойдёт телефон),
-  результат `.ulf` сохраняется как секрет `UNITY_LICENSE`.
-- **Acquire Unity license (cloud)** — автоматический путь: секреты `UNITY_EMAIL` + `UNITY_PASSWORD`
-  (опционально `UNITY_TOTP_KEY` / `EMAIL_PASSWORD` для TFA, `ACCESS_TOKEN` для автозаписи секрета)
-  → запуск воркфлоу → артефакт `Unity_license_ulf` (или `UNITY_LICENSE` запишется сам).
+- **Build** — WebGL и Android APK через `game-ci/unity-builder@v4`.
+- **Acquire Unity license (cloud) + build** — главный путь: секреты `UNITY_EMAIL` + `UNITY_PASSWORD`
+  → активация Personal-лицензии headless через Unity Licensing Client (сайт ручной активации
+  Unity для Personal больше не поддерживает) → в том же прогоне собирается WebGL, лицензия и
+  билд ложатся в артефакты. Опционально: `ACCESS_TOKEN` (PAT с `secrets: write`) — тогда
+  `UNITY_LICENSE` сохранится в секреты автоматически для будущих запусков.
+- Если включена 2FA на Unity-аккаунте и активация падает — варианты описаны в сообщении
+  ошибки воркфлоу (в т.ч. однократная активация через Unity Hub на любом доступном устройстве).

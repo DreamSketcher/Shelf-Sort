@@ -1,118 +1,189 @@
-name: Acquire Unity license (cloud)
+name: Acquire Unity license (cloud) + build
 
-# Fully cloud-based personal-license acquisition — no local computer needed.
-# Requires secrets (add them on any device via GitHub → Settings → Secrets):
-#   UNITY_EMAIL, UNITY_PASSWORD     — your Unity account credentials (required)
-#   UNITY_TOTP_KEY                  — optional: authenticator-app key if you use TFA
-#   EMAIL_PASSWORD                  — optional: mailbox password for email-code TFA
-#                                     (IMAP: Gmail/Outlook/Yahoo/QQ/Foxmail only)
-#   ACCESS_TOKEN                    — optional: PAT with secrets write access;
-#                                     if set, UNITY_LICENSE is written automatically
+# Fully cloud-based personal-license acquisition — NO local computer, NO
+# manual activation site (Unity retired it for Personal licenses), NO browser
+# click: activation goes through the Unity Licensing Client with account
+# credentials (headless-friendly), producing Unity_lic.ulf which is then fed
+# to game-ci/unity-builder in the very same run.
 #
-# Output: artifact "Unity_license_ulf" containing the .ulf — paste its text
-# into the UNITY_LICENSE secret (or let ACCESS_TOKEN do it) and then run Build.
+# Required secrets (Settings → Secrets and variables → Actions):
+#   UNITY_EMAIL, UNITY_PASSWORD  — your Unity account credentials
+# Optional secrets:
+#   ACCESS_TOKEN — PAT with "Secrets: write"; if set, UNITY_LICENSE is stored
+#                  automatically for all future runs.
+#
+# If your account uses two-factor authentication and activation fails, the
+# job explains the alternatives (email-code IMAP is not supported by the
+# licensing client — consider a code-free app-password setup or a one-off
+# Unity Hub activation on any borrowed device).
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'arena/**'
+    paths:
+      - .github/workflows/acquire-license.yml
 
 concurrency:
-  group: acquire-license
-  cancel-in-progress: false
-
-env:
-  UNITY_IMAGE: unityci/editor:ubuntu-2022.3.45f1-webgl-3
+  group: acquire-license-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  acquire:
-    name: Credentials → license.ulf
+  webgl:
+    name: License → WebGL
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      UNITY_TOTP_KEY: ${{ secrets.UNITY_TOTP_KEY }}
-      EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
       ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
     steps:
-      - name: Check credentials
-        run: |
-          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
-            echo "::error::Set the UNITY_EMAIL and UNITY_PASSWORD repository secrets first (Settings → Secrets and variables → Actions)."
-            exit 1
-          fi
-
-      - name: Generate manual activation file (.alf)
-        run: |
-          set -euo pipefail
-          docker run --rm --entrypoint bash \
-            -v "$PWD:/project" -w /project \
-            "$UNITY_IMAGE" \
-            -c '
-              unity-editor -batchmode -nographics -createManualActivationFile -quit -logfile /project/alf.log || true
-              echo "DIAG: unity-editor done, search:"
-              find /project /root /home /tmp /opt /var -name "*.alf" 2>/dev/null
-              find /project /root /home /tmp /opt /var -name "*.alf" -exec cp -f {} /project/ \; 2>/dev/null || true
-              ls -la /project/*.alf 2>/dev/null || { echo "NO ALF PRODUCED" >&2; exit 1; }
-            '
-          ls -la ./*.alf
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
           node-version: 24
 
-      - name: Install activation tool
-        run: npm install --global unity-license-activate
-
-      - name: Activate license with credentials
+      - name: Install unity-cli
         run: |
-          set -uo pipefail
-          ALF=$(ls ./*.alf | head -1)
-          ARGS=("$UNITY_EMAIL" "$UNITY_PASSWORD" "$ALF")
-          if [ -n "${UNITY_TOTP_KEY:-}" ]; then ARGS+=(--authenticator-key "$UNITY_TOTP_KEY"); fi
-          if [ -n "${EMAIL_PASSWORD:-}" ]; then ARGS+=(--email-password "$EMAIL_PASSWORD"); fi
-          echo "Running unity-license-activate (TFA: $([ -n "${UNITY_TOTP_KEY:-}" ] && echo totp || echo $([ -n "${EMAIL_PASSWORD:-}" ] && echo email || echo none)))"
-          set +e
-          unity-license-activate "${ARGS[@]}"
-          RC=$?
-          set -e
-          ULF=$(find . -maxdepth 3 -name "*.ulf" | head -1 || true)
-          if [ -z "$ULF" ]; then
-            echo "::error::Activation failed (exit $RC) and no .ulf was produced. See the error.png artifact if attached."
+          npm install --global @rage-against-the-pixel/unity-cli
+          unity-cli --version || unity-cli --help | head -5
+
+      - name: Check credentials
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Set the UNITY_EMAIL and UNITY_PASSWORD repository secrets first (Settings → Secrets and variables → Actions), then re-run this workflow."
             exit 1
           fi
-          cp "$ULF" ./CozyShelf.ulf
-          echo "Produced: $ULF -> ./CozyShelf.ulf ($(wc -c < ./CozyShelf.ulf) bytes)"
 
-      - name: Upload .ulf artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: Unity_license_ulf
-          path: CozyShelf.ulf
-          if-no-files-found: error
+      - name: Activate Personal license (headless, credentials)
+        id: lic
+        run: |
+          set -uo pipefail
+          set +e
+          UNITY_USERNAME="$UNITY_EMAIL" UNITY_PASSWORD="$UNITY_PASSWORD" \
+            unity-cli activate-license --license personal
+          RC=$?
+          set -e
+          echo "activation rc=$RC"
 
-      - name: Read .ulf content
-        id: ulfRead
-        uses: juliangruber/read-file-action@v1.1.8
-        with:
-          path: CozyShelf.ulf
+          ULF=$(unity-cli license-file-path 2>/dev/null | grep -oE '/.*Unity_lic\.ulf' | tail -1 || true)
+          if [ -z "$ULF" ] || [ ! -f "$ULF" ]; then
+            ULF=$(find "$HOME" -name 'Unity_lic.ulf' 2>/dev/null | head -1 || true)
+          fi
+          if [ -z "$ULF" ] || [ ! -f "$ULF" ]; then
+            echo "::error::No Unity_lic.ulf was produced (exit $RC). Likely causes: two-factor authentication on the Unity account (the licensing client cannot complete 2FA), or wrong credentials. Fix the secrets, or activate once in Unity Hub on any device and add the resulting file as UNITY_LICENSE."
+            exit 1
+          fi
+          echo "license file: $ULF ($(wc -c < "$ULF") bytes)"
+          echo "path=$ULF" >> "$GITHUB_OUTPUT"
+          {
+            echo "content<<UNITY_ULF_EOF_7f3a"
+            cat "$ULF"
+            echo "UNITY_ULF_EOF_7f3a"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Write UNITY_LICENSE secret automatically
+      - name: Store as UNITY_LICENSE secret (optional)
         if: env.ACCESS_TOKEN != ''
         uses: hmanzur/actions-set-secret@v2.0.0
         with:
           name: UNITY_LICENSE
-          value: ${{ steps.ulfRead.outputs.content }}
+          value: ${{ steps.lic.outputs.content }}
           token: ${{ env.ACCESS_TOKEN }}
 
-      - name: Upload error screenshot (on failure)
-        if: failure()
+      - name: Upload license file artifact
         uses: actions/upload-artifact@v7
         with:
-          name: activation_error
-          path: error.png
-          if-no-files-found: ignore
+          name: Unity_license_ulf
+          path: ${{ steps.lic.outputs.path }}
+          if-no-files-found: error
 
-      - name: Unity log tail (on failure)
-        if: failure()
-        run: tail -n 120 alf.log 2>/dev/null || echo "no alf.log"
+      - name: Build WebGL
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ steps.lic.outputs.content }}
+          UNITY_EMAIL: ${{ env.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ env.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          unityVersion: auto
+          buildsPath: build
+          buildName: WebGL
+          buildMethod: CozyShelf.EditorTools.CiBuild.BuildWebGL
+          manualExit: 'true'
+
+      - name: Upload WebGL build
+        uses: actions/upload-artifact@v7
+        with:
+          name: CozyShelf-WebGL
+          path: build/WebGL
+          if-no-files-found: error
+
+  android:
+    name: License → Android APK
+    needs: webgl
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install unity-cli
+        run: npm install --global @rage-against-the-pixel/unity-cli
+
+      - name: Activate Personal license (headless, credentials)
+        id: lic
+        run: |
+          set -uo pipefail
+          set +e
+          UNITY_USERNAME="$UNITY_EMAIL" UNITY_PASSWORD="$UNITY_PASSWORD" \
+            unity-cli activate-license --license personal
+          RC=$?
+          set -e
+          ULF=$(unity-cli license-file-path 2>/dev/null | grep -oE '/.*Unity_lic\.ulf' | tail -1 || true)
+          if [ -z "$ULF" ] || [ ! -f "$ULF" ]; then
+            ULF=$(find "$HOME" -name 'Unity_lic.ulf' 2>/dev/null | head -1 || true)
+          fi
+          if [ -z "$ULF" ] || [ ! -f "$ULF" ]; then
+            echo "::error::No Unity_lic.ulf produced (exit $RC)."
+            exit 1
+          fi
+          {
+            echo "content<<UNITY_ULF_EOF_7f3a"
+            cat "$ULF"
+            echo "UNITY_ULF_EOF_7f3a"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build Android
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ steps.lic.outputs.content }}
+          UNITY_EMAIL: ${{ env.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ env.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto
+          buildsPath: build
+          buildName: CozyShelf
+          androidExportType: androidPackage
+          buildMethod: CozyShelf.EditorTools.CiBuild.BuildAndroid
+          manualExit: 'true'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: CozyShelf-Android
+          path: build/Android/*.apk
+          if-no-files-found: error
