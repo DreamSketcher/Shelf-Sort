@@ -1,0 +1,120 @@
+name: Acquire Unity license (cloud)
+
+# Fully cloud-based personal-license acquisition — no local computer needed.
+# Requires secrets (add them on any device via GitHub → Settings → Secrets):
+#   UNITY_EMAIL, UNITY_PASSWORD     — your Unity account credentials (required)
+#   UNITY_TOTP_KEY                  — optional: authenticator-app key if you use TFA
+#   EMAIL_PASSWORD                  — optional: mailbox password for email-code TFA
+#                                     (IMAP: Gmail/Outlook/Yahoo/QQ/Foxmail only)
+#   ACCESS_TOKEN                    — optional: PAT with secrets write access;
+#                                     if set, UNITY_LICENSE is written automatically
+#
+# Output: artifact "Unity_license_ulf" containing the .ulf — paste its text
+# into the UNITY_LICENSE secret (or let ACCESS_TOKEN do it) and then run Build.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: acquire-license
+  cancel-in-progress: false
+
+env:
+  UNITY_IMAGE: unityci/editor:ubuntu-2022.3.45f1-webgl-3
+
+jobs:
+  acquire:
+    name: Credentials → license.ulf
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_TOTP_KEY: ${{ secrets.UNITY_TOTP_KEY }}
+      EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+      ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+    steps:
+      - name: Check credentials
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Set the UNITY_EMAIL and UNITY_PASSWORD repository secrets first (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Generate manual activation file (.alf)
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint bash \
+            -v "$PWD:/project" -w /project \
+            "$UNITY_IMAGE" \
+            -c '
+              unity-editor -batchmode -nographics -createManualActivationFile -quit -logfile /project/alf.log || true
+              found=0
+              for f in $(find /project /root /home /tmp /opt /var -maxdepth 6 -name "*.alf" 2>/dev/null); do
+                cp -v "$f" /project/ && found=1
+              done
+              if [ "$found" != "1" ]; then echo "NO ALF PRODUCED" >&2; exit 1; fi
+              ls -la /project/*.alf
+            '
+          ls -la ./*.alf
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install activation tool
+        run: npm install --global unity-license-activate
+
+      - name: Activate license with credentials
+        run: |
+          set -uo pipefail
+          ALF=$(ls ./*.alf | head -1)
+          ARGS=("$UNITY_EMAIL" "$UNITY_PASSWORD" "$ALF")
+          if [ -n "${UNITY_TOTP_KEY:-}" ]; then ARGS+=(--authenticator-key "$UNITY_TOTP_KEY"); fi
+          if [ -n "${EMAIL_PASSWORD:-}" ]; then ARGS+=(--email-password "$EMAIL_PASSWORD"); fi
+          echo "Running unity-license-activate (TFA: $([ -n "${UNITY_TOTP_KEY:-}" ] && echo totp || echo $([ -n "${EMAIL_PASSWORD:-}" ] && echo email || echo none)))"
+          set +e
+          unity-license-activate "${ARGS[@]}"
+          RC=$?
+          set -e
+          ULF=$(find . -maxdepth 3 -name "*.ulf" | head -1 || true)
+          if [ -z "$ULF" ]; then
+            echo "::error::Activation failed (exit $RC) and no .ulf was produced. See the error.png artifact if attached."
+            exit 1
+          fi
+          cp "$ULF" ./CozyShelf.ulf
+          echo "Produced: $ULF -> ./CozyShelf.ulf ($(wc -c < ./CozyShelf.ulf) bytes)"
+
+      - name: Upload .ulf artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Unity_license_ulf
+          path: CozyShelf.ulf
+          if-no-files-found: error
+
+      - name: Read .ulf content
+        id: ulfRead
+        uses: juliangruber/read-file-action@v1.1.8
+        with:
+          path: CozyShelf.ulf
+
+      - name: Write UNITY_LICENSE secret automatically
+        if: env.ACCESS_TOKEN != ''
+        uses: hmanzur/actions-set-secret@v2.0.0
+        with:
+          name: UNITY_LICENSE
+          value: ${{ steps.ulfRead.outputs.content }}
+          token: ${{ env.ACCESS_TOKEN }}
+
+      - name: Upload error screenshot (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: activation_error
+          path: error.png
+          if-no-files-found: ignore
+
+      - name: Unity log tail (on failure)
+        if: failure()
+        run: tail -n 120 alf.log 2>/dev/null || echo "no alf.log"

@@ -119,3 +119,13 @@
 - **Shelf Sort → Validate Levels** — самопроверка генератора внутри Unity.
 - Язык: RU/EN переключается в меню и в паузе (сохраняется).
 - Реклама/IAP/аналитика работают на mock-сервисах; подключение SDK описано в `docs/ARCHITECTURE.md`.
+
+## CI-сборка (GitHub Actions, без компьютера)
+
+- **Build** — WebGL и Android APK через `game-ci/unity-builder@v4`; требует секрет `UNITY_LICENSE`.
+- **Get Unity activation file (.alf)** — генерирует `.alf` в облаке (нужен только клик *Run workflow*);
+  файл-артефакт активируется на `license.unity3d.com/manual` в любом браузере (подойдёт телефон),
+  результат `.ulf` сохраняется как секрет `UNITY_LICENSE`.
+- **Acquire Unity license (cloud)** — автоматический путь: секреты `UNITY_EMAIL` + `UNITY_PASSWORD`
+  (опционально `UNITY_TOTP_KEY` / `EMAIL_PASSWORD` для TFA, `ACCESS_TOKEN` для автозаписи секрета)
+  → запуск воркфлоу → артефакт `Unity_license_ulf` (или `UNITY_LICENSE` запишется сам).

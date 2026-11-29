@@ -1,0 +1,66 @@
+name: Get Unity activation file (.alf)
+
+# Generates a Unity manual activation file (.alf) entirely in the cloud.
+# Download the artifact, then finish activation in any browser (a phone is
+# fine) at https://license.unity3d.com/manual and add the resulting .ulf
+# text as the UNITY_LICENSE repository secret.
+# No local computer and no Unity installation required.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'arena/**'
+    paths:
+      - .github/workflows/get-activation-file.yml
+
+concurrency:
+  group: get-activation-file-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_IMAGE: unityci/editor:ubuntu-2022.3.45f1-webgl-3
+
+jobs:
+  alf:
+    name: Create .alf
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Generate manual activation file (Unity in docker)
+        run: |
+          set -euo pipefail
+          echo "Pulling $UNITY_IMAGE (same image the build will use)…"
+          docker run --rm --entrypoint bash \
+            -v "$PWD:/project" -w /project \
+            "$UNITY_IMAGE" \
+            -c '
+              set -x
+              unity-editor -batchmode -nographics -createManualActivationFile -quit -logfile /project/alf.log || true
+              echo "--- search .alf ---"
+              found=0
+              for f in $(find /project /root /home /tmp /opt /var -maxdepth 6 -name "*.alf" 2>/dev/null); do
+                cp -v "$f" /project/ && found=1
+              done
+              if [ "$found" != "1" ]; then
+                echo "NO ALF PRODUCED" >&2
+                exit 1
+              fi
+              ls -la /project/*.alf
+            '
+          ls -la ./*.alf
+          echo "== .alf head =="
+          head -c 300 ./*.alf
+          echo
+
+      - name: Unity log tail (on failure)
+        if: failure()
+        run: tail -n 120 alf.log 2>/dev/null || echo "no alf.log"
+
+      - name: Upload .alf artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Unity_manual_activation_file
+          path: '*.alf'
+          if-no-files-found: error
