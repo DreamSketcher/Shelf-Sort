@@ -33,7 +33,13 @@ namespace CozyShelf.EditorTools
 
                 string scenePath = EnsureBootScene();
 
+                // Priority: game-ci (BUILD_PATH/BUILD_FILE) → Unity Build Automation
+                // (UNITY_PLAYER_PATH/OUTPUT_DIRECTORY) → default build/<target>.
                 string buildPath = (Environment.GetEnvironmentVariable("BUILD_PATH") ?? "").Trim();
+                if (buildPath.Length == 0)
+                    buildPath = (Environment.GetEnvironmentVariable("UNITY_PLAYER_PATH") ?? "").Trim();
+                if (buildPath.Length == 0)
+                    buildPath = (Environment.GetEnvironmentVariable("OUTPUT_DIRECTORY") ?? "").Trim();
                 string buildFile = (Environment.GetEnvironmentVariable("BUILD_FILE") ?? "").Trim();
 
                 // WebGL: BUILD_PATH is a folder. Android: BUILD_FILE is the .apk;
