@@ -130,6 +130,15 @@
   `UNITY_LICENSE` сохранится в секреты автоматически для будущих запусков.
 - Если включена 2FA на Unity-аккаунте и активация падает — варианты описаны в сообщении
   ошибки воркфлоу (в т.ч. однократная активация через Unity Hub на любом доступном устройстве).
+- **Получить `UNITY_LICENSE` (один раз, с ПК — сборка локально не нужна):**
+  1. Скачать Unity Hub (`unity.com/download`) → войти / создать Unity ID (бесплатно).
+  2. Hub → **Settings → Licensing → Activate new license → Unity Personal** (редактор устанавливать не обязательно).
+  3. Файл лицензии появится в `C:\ProgramData\Unity\Unity_lic.ulf` (macOS: `/Library/Application Support/Unity/Unity_lic.ulf`).
+     В PowerShell: `Get-Content "$env:ProgramData\Unity\Unity_lic.ulf" | Set-Clipboard`
+  4. GitHub → репозиторий → **Settings → Secrets and variables → Actions → New repository secret**:
+     Name `UNITY_LICENSE`, Value — содержимое файла целиком (Ctrl+V).
+  5. Дальше каждый `git push` сам запускает Tests → Build WebGL → Android; результат в **Actions → Artifacts**.
+
 - **Unity Build Automation** — альтернатива без секретов в GitHub: сервис Unity собирает проект
   на своей стороне (личная лицензия не требуется отдельно). Подключение: GitHub → PAT (scope `repo`),
   ветка `arena/62d0d819-shelf-sort`, цель WebGL, версия определяется из `ProjectSettings/ProjectVersion.txt`.
