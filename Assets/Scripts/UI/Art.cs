@@ -226,7 +226,7 @@ namespace CozyShelf.UI
         // ------------------------------------------------------------------
         // Item glyphs
         // ------------------------------------------------------------------
-        public static void DrawGlyph(Cv c, Glyph glyph, Rect box, Color color)
+        private static void DrawGlyph(Cv c, Glyph glyph, Rect box, Color color)
         {
             float cx = box.x + box.width / 2f;
             float cy = box.y + box.height / 2f;
