@@ -60,7 +60,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unity-log-webgl
-          path: unity-build.log
+          path: unity*.log
           if-no-files-found: ignore
 
       - name: Upload WebGL build
@@ -108,7 +108,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unity-log-android
-          path: unity-build-android.log
+          path: unity*.log
           if-no-files-found: ignore
 
       - name: Upload APK

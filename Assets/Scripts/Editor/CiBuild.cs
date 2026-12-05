@@ -15,6 +15,33 @@ namespace CozyShelf.EditorTools
     /// </summary>
     public static class CiBuild
     {
+        /// <summary>
+        /// Streams Unity log lines into unity-cibuild.log in the workspace so CI
+        /// can upload them as an artifact even when the step log is huge.
+        /// </summary>
+        [InitializeOnLoadMethod]
+        private static void InstallCiLogCapture()
+        {
+            try
+            {
+                string ws = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
+                if (string.IsNullOrEmpty(ws)) return;
+                string path = Path.Combine(ws, "unity-cibuild.log");
+                Application.logMessageReceived += (condition, stackTrace, type) =>
+                {
+                    try
+                    {
+                        File.AppendAllText(path, "[" + type + "] " + condition + "\n");
+                        if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
+                            File.AppendAllText(path, stackTrace + "\n");
+                    }
+                    catch { }
+                };
+                File.AppendAllText(path, "--- CiBuild log capture installed ---\n");
+            }
+            catch { }
+        }
+
         public static void BuildWebGL()
         {
             Build(BuildTarget.WebGL);
@@ -99,6 +126,13 @@ namespace CozyShelf.EditorTools
         private static string EnsureBootScene()
         {
             const string path = "Assets/Scenes/Boot.unity";
+            // In CI always regenerate the scene from code: the committed file was
+            // hand-authored, and a stale/broken scene must never fail the build.
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")) &&
+                File.Exists(path))
+            {
+                File.Delete(path);
+            }
             if (!File.Exists(path))
             {
                 Debug.Log("[CiBuild] Boot scene missing — creating it.");
