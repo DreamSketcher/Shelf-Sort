@@ -16,7 +16,8 @@ on:
 
 # License: UNITY_LICENSE (ulf from Unity Hub) + UNITY_EMAIL/UNITY_PASSWORD
 # (Unity account); unity-builder extracts the serial from the ulf and performs
-# a credentials-based activation inside the container.
+# a credentials-based activation inside the container. UNITY_PASSWORD must be
+# the current account password (activation is server-side and retries 5x).
 
 concurrency:
   group: build-${{ github.ref }}
