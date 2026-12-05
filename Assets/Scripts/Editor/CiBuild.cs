@@ -71,27 +71,34 @@ namespace CozyShelf.EditorTools
 
                 // WebGL: BUILD_PATH is a folder. Android: BUILD_FILE is the .apk;
                 // fall back sensibly when game-ci only provides the folder.
+                // game-ci semantics: BUILD_PATH = builds folder (build/WebGL, build/Android),
+                // BUILD_FILE = bare output name (WebGL: buildName; Android: <name>.apk).
+                // Directory targets must use the folder; Android = folder + file.
                 string location;
-                if (!string.IsNullOrEmpty(buildFile))
+                if (target == BuildTarget.Android)
+                {
+                    string file = (!string.IsNullOrEmpty(buildFile) &&
+                                   (buildFile.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) ||
+                                    buildFile.EndsWith(".aab", StringComparison.OrdinalIgnoreCase)))
+                        ? buildFile
+                        : "CozyShelf.apk";
+                    string folder = string.IsNullOrEmpty(buildPath) ? "build/Android" : buildPath;
+                    location = folder.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) ||
+                               folder.EndsWith(".aab", StringComparison.OrdinalIgnoreCase)
+                        ? folder
+                        : Path.Combine(folder, file);
+                }
+                else if (!string.IsNullOrEmpty(buildPath))
+                {
+                    location = buildPath;
+                }
+                else if (!string.IsNullOrEmpty(buildFile))
                 {
                     location = buildFile;
                 }
-                else if (target == BuildTarget.Android)
-                {
-                    string folder = string.IsNullOrEmpty(buildPath) ? "build/Android" : buildPath;
-                    if (folder.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) ||
-                        folder.EndsWith(".aab", StringComparison.OrdinalIgnoreCase))
-                    {
-                        location = folder;
-                    }
-                    else
-                    {
-                        location = Path.Combine(folder, "CozyShelf.apk");
-                    }
-                }
                 else
                 {
-                    location = string.IsNullOrEmpty(buildPath) ? "build/" + target : buildPath;
+                    location = "build/" + target;
                 }
 
                 string dir = target == BuildTarget.Android ? Path.GetDirectoryName(location) : location;
