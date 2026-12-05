@@ -14,6 +14,10 @@ on:
       - '.github/workflows/get-activation-file.yml'
       - '.github/workflows/test.yml'
 
+# License: UNITY_LICENSE (ulf from Unity Hub) + UNITY_EMAIL/UNITY_PASSWORD
+# (Unity account); unity-builder extracts the serial from the ulf and performs
+# a credentials-based activation inside the container.
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
