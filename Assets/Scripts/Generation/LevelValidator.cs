@@ -19,7 +19,7 @@ namespace CozyShelf.Generation
             public bool Done;
         }
 
-        public static bool Replay(LevelSpec spec, Cell[][] deal, int[] locked,
+        public static bool Replay(LevelSpec spec, Cell[][][] deal, int[] locked,
             List<int[]> certOps, List<int[]> scatterMoves)
         {
             int S = spec.shelves, L = spec.depth, goal = spec.unlockGoal;
@@ -206,9 +206,9 @@ namespace CozyShelf.Generation
             return EmptyEverywhere();
         }
 
-        private static Cell[][] Clone(Cell[][] board)
+        private static Cell[][][] Clone(Cell[][][] board)
         {
-            var copy = new Cell[board.Length][];
+            var copy = new Cell[board.Length][][];
             for (int s = 0; s < board.Length; s++)
             {
                 copy[s] = new Cell[board[s].Length][];

@@ -49,7 +49,7 @@ namespace CozyShelf.Juice
             clip = name switch
             {
                 "pop" => MakeTone(0.07f, f => 380f + 900f * f, env => Mathf.Pow(1f - env, 2f), 22050),
-                "thud" => MakeMixed(0.10f, f => 95f, env => Mathf.Exp(-6f * f), 0.6f, 22050),
+                "thud" => MakeMixed(0.10f, f => 95f, env => Mathf.Exp(-6f * env), 0.6f, 22050),
                 "bell" => MakeBell(0.55f, 22050),
                 "click" => MakeTone(0.03f, f => 1400f, env => 1f - env, 22050),
                 "coin" => MakeSweep(0.18f, 780f, 1320f, 22050),

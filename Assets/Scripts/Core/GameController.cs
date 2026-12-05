@@ -511,7 +511,7 @@ namespace CozyShelf.Core
                         for (int c = 0; c < ShelfModel.Width && positions.Count < 3; c++)
                         {
                             Cell cell = Model.Shelves[s].Layers[l][c];
-                            if (cell.Filled && cell.Type == t)
+                            if (cell.Filled && cell.Type == type)
                                 positions.Add(new[] { s, l, c });
                         }
                     }

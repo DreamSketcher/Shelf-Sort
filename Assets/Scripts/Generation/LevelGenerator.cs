@@ -22,7 +22,7 @@ namespace CozyShelf.Generation
         // ------------------------------------------------------------------
         private sealed class BuildResult
         {
-            public int[][] Board;          // [shelf][layer] -> Cell[3] (null layer cell arrays via Cell)
+            public Cell[][][] Board;       // [shelf][layer][slot] -> Cell[3]
             public List<int[]> Ops;        // k=1: {1,shelf,0,type} / k=2: {2,shelf,i,type}
             public List<int> Op1Hosts;
             public HashSet<int> Reserved;
@@ -46,9 +46,9 @@ namespace CozyShelf.Generation
             return copy;
         }
 
-        private static Cell[][] NewBoard(int S, int L)
+        private static Cell[][][] NewBoard(int S, int L)
         {
-            var board = new Cell[S][];
+            var board = new Cell[S][][];
             for (int s = 0; s < S; s++)
             {
                 board[s] = new Cell[L][];
@@ -57,9 +57,9 @@ namespace CozyShelf.Generation
             return board;
         }
 
-        private static Cell[][] CloneBoard(Cell[][] board)
+        private static Cell[][][] CloneBoard(Cell[][][] board)
         {
-            var copy = new Cell[board.Length][];
+            var copy = new Cell[board.Length][][];
             for (int s = 0; s < board.Length; s++)
             {
                 copy[s] = new Cell[board[s].Length][];
@@ -200,7 +200,7 @@ namespace CozyShelf.Generation
         // ------------------------------------------------------------------
         // Locks
         // ------------------------------------------------------------------
-        private static bool AssignLocks(LevelSpec spec, Cell[][] board, List<int> op1Hosts,
+        private static bool AssignLocks(LevelSpec spec, Cell[][][] board, List<int> op1Hosts,
             Rng rng, out int[] locked)
         {
             locked = Array.Empty<int>();
@@ -249,10 +249,11 @@ namespace CozyShelf.Generation
         // ------------------------------------------------------------------
         // Scatter
         // ------------------------------------------------------------------
-        private static bool Scatter(LevelSpec spec, Cell[][] board, int[] locked, Rng rng,
+        private static bool Scatter(LevelSpec spec, Cell[][][] board, int[] locked, Rng rng,
             out List<int[]> moves)
         {
-            moves = new List<int[]>();
+            var movesList = new List<int[]>();
+            moves = movesList;
             int S = spec.shelves, N = spec.Triples;
             var lockedSet = new HashSet<int>(locked ?? Array.Empty<int>());
 
@@ -290,7 +291,7 @@ namespace CozyShelf.Generation
                 Cell cell = board[srcS][0][srcC];
                 board[srcS][0][srcC] = Cell.Empty;
                 board[dstS][0][dstC] = cell;
-                moves.Add(new[] { srcS, srcC, dstS, dstC });
+                movesList.Add(new[] { srcS, srcC, dstS, dstC });
             }
 
             int rounds = N * rng.Range(1, 4) / 2;
@@ -349,7 +350,7 @@ namespace CozyShelf.Generation
         // ------------------------------------------------------------------
         // Secrets
         // ------------------------------------------------------------------
-        private static void SprinkleSecrets(LevelSpec spec, Cell[][] board, Rng rng)
+        private static void SprinkleSecrets(LevelSpec spec, Cell[][][] board, Rng rng)
         {
             if (spec.secrets <= 0) return;
             var cells = new List<int[]>();
