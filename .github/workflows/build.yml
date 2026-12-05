@@ -55,6 +55,19 @@ jobs:
           manualExit: 'true'
           customParameters: '-logFile /github/workspace/unity-build.log'
 
+      - name: Surface Unity errors (annotations)
+        if: failure()
+        run: |
+          f=unity-cibuild.log
+          if [ -f "$f" ]; then
+            echo "Log file: $(wc -c < "$f") bytes"
+            grep -E 'CiBuild|^\[(Error|Exception|Assert)\]' "$f" | head -30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          else
+            echo "::warning::unity-cibuild.log not found"
+          fi
+
       - name: Upload Unity log (on failure)
         if: failure()
         uses: actions/upload-artifact@v7
@@ -102,6 +115,19 @@ jobs:
           manualExit: 'true'
           customParameters: '-logFile /github/workspace/unity-build-android.log'
           androidSdkManagerParameters: 'platforms;android-33'
+
+      - name: Surface Unity errors (annotations)
+        if: failure()
+        run: |
+          f=unity-cibuild.log
+          if [ -f "$f" ]; then
+            echo "Log file: $(wc -c < "$f") bytes"
+            grep -E 'CiBuild|^\[(Error|Exception|Assert)\]' "$f" | head -30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          else
+            echo "::warning::unity-cibuild.log not found"
+          fi
 
       - name: Upload Unity log (on failure)
         if: failure()
