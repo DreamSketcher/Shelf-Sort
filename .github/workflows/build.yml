@@ -53,6 +53,15 @@ jobs:
           buildName: WebGL
           buildMethod: CozyShelf.EditorTools.CiBuild.BuildWebGL
           manualExit: 'true'
+          customParameters: '-logFile /github/workspace/unity-build.log'
+
+      - name: Upload Unity log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unity-log-webgl
+          path: unity-build.log
+          if-no-files-found: ignore
 
       - name: Upload WebGL build
         uses: actions/upload-artifact@v7
@@ -91,6 +100,16 @@ jobs:
           androidExportType: androidPackage
           buildMethod: CozyShelf.EditorTools.CiBuild.BuildAndroid
           manualExit: 'true'
+          customParameters: '-logFile /github/workspace/unity-build-android.log'
+          androidSdkManagerParameters: 'platforms;android-33'
+
+      - name: Upload Unity log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unity-log-android
+          path: unity-build-android.log
+          if-no-files-found: ignore
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
