@@ -27,6 +27,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Cache Library (WebGL)
+        uses: actions/cache@v6
+        with:
+          path: Library
+          key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-WebGL-
+
       - name: Build WebGL
         uses: game-ci/unity-builder@v4
         env:
@@ -55,6 +63,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Cache Library (Android)
+        uses: actions/cache@v6
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
 
       - name: Build Android
         uses: game-ci/unity-builder@v4
