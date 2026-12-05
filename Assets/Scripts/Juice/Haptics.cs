@@ -49,7 +49,7 @@ namespace CozyShelf.Juice
             catch { /* fall through */ }
             Handheld.Vibrate();
 #else
-            Handheld.Vibrate();
+            return; // WebGL / desktop: no vibration API
 #endif
         }
     }

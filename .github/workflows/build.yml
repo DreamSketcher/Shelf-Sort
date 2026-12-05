@@ -114,7 +114,6 @@ jobs:
           buildMethod: CozyShelf.EditorTools.CiBuild.BuildAndroid
           manualExit: 'true'
           customParameters: '-logFile /github/workspace/unity-build-android.log'
-          androidSdkManagerParameters: 'platforms;android-33'
 
       - name: Surface Unity errors (annotations)
         if: failure()
