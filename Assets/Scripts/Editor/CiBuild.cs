@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -57,6 +58,20 @@ namespace CozyShelf.EditorTools
             try
             {
                 PlayerSettings.productName = "Cozy Shelf";
+
+                if (target == BuildTarget.Android)
+                {
+                    // The repo ships no ProjectSettings.asset, so factory defaults
+                    // apply — they can yield a Mono/armeabi-v7a-only APK that modern
+                    // arm64-only phones (Pixel 6+) refuse to install. Force IL2CPP
+                    // with both ABIs so any Android 6+ device can install the APK.
+                    PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+                    PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+                    Debug.Log("[CiBuild] android backend=" + PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) +
+                              " arch=" + PlayerSettings.Android.targetArchitectures +
+                              " targetSdk=" + PlayerSettings.Android.targetSdkVersion +
+                              " minSdk=" + PlayerSettings.Android.minSdkVersion);
+                }
 
                 string scenePath = EnsureBootScene();
 

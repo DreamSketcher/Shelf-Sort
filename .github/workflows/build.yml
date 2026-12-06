@@ -145,6 +145,20 @@ jobs:
           path: build/Android/*.apk
           if-no-files-found: error
 
+      - name: APK diagnostics (annotations)
+        if: always()
+        run: |
+          set -uo pipefail
+          apk=$(ls build/Android/*.apk 2>/dev/null | head -n1 || true)
+          if [ -z "$apk" ]; then
+            echo "::notice::APK diagnostics: build/Android/*.apk not found"
+            exit 0
+          fi
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq aapt >/dev/null 2>&1 || true
+          info=$(aapt dump badging "$apk" 2>/dev/null | grep -E "^(sdkVersion|targetSdkVersion|native-code|application-label)" | tr '\n' ' ' || true)
+          echo "::notice::APK diagnostics: ${info:-aapt unavailable}"
+
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/')
