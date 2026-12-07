@@ -15,6 +15,8 @@ namespace CozyShelf.Core
         // --- combo (ТЗ §5) ---
         public const float ComboWindowSeconds = 3f;
         public const int ComboMaxMultiplier = 3;
+        public const int FeverChain = 3;               // chain this long = fever (x2 coins)
+        public const int ShelfClearCoins = 15;         // emptied a whole shelf
 
         // --- boosters (ТЗ §3): first N uses of each are free ---
         public const int FreeBoosterUses = 2;

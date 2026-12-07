@@ -84,6 +84,62 @@ namespace CozyShelf.Juice
             Object.Destroy(rt.gameObject);
         }
 
+        /// <summary>Short floating "+15" style text at a world-space position.</summary>
+        public static void FloatTextWorld(Vector3 worldPos, string text, Color color)
+        {
+            if (_container == null) return;
+            Camera cam = null;
+            Vector2 local;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    _container, RectTransformUtility.WorldToScreenPoint(cam, worldPos), cam, out local))
+                FloatText(local, text, color);
+        }
+
+        /// <summary>Bubble with arbitrary text (e.g. "+15" shelf bonus).</summary>
+        public static void FloatText(Vector2 position, string text, Color color)
+        {
+            if (_container == null) return;
+            var go = new GameObject("float", typeof(Image), typeof(Text));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(_container, false);
+            rt.anchoredPosition = position;
+            rt.sizeDelta = new Vector2(240, 120);
+
+            var img = go.GetComponent<Image>();
+            img.sprite = Art.Get("bubble");
+            img.color = color;
+            img.raycastTarget = false;
+
+            var label = go.GetComponent<Text>();
+            label.font = Art.DefaultFont;
+            label.text = text;
+            label.fontSize = 64;
+            label.fontStyle = FontStyle.Bold;
+            label.color = new Color(0.45f, 0.25f, 0.1f);
+            label.alignment = TextAnchor.MiddleCenter;
+            label.raycastTarget = false;
+
+            rt.localScale = Vector3.zero;
+            Tween.Run(FloatLife(rt, label));
+        }
+
+        private static IEnumerator FloatLife(RectTransform rt, Text label)
+        {
+            yield return Tween.Punch(rt, 1.4f, 0.26f);
+            yield return new WaitForSecondsRealtime(0.45f);
+            float t = 0f;
+            while (t < 0.3f && rt != null)
+            {
+                t += Time.unscaledDeltaTime;
+                rt.anchoredPosition += new Vector2(0f, 60f * Time.unscaledDeltaTime);
+                Color c = label.color;
+                c.a = 1f - t / 0.3f;
+                label.color = c;
+                yield return null;
+            }
+            if (rt != null) Object.Destroy(rt.gameObject);
+        }
+
         /// <summary>"x2" / "x3" combo callout that scales up and fades.</summary>
         public static void ComboPopup(Vector2 position, int multiplier)
         {

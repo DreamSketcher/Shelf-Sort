@@ -32,7 +32,7 @@ namespace CozyShelf.UI
         private const float GapFactor = 0.16f;     // slot gap / slot size
         private const float DepthOffset = 0.44f;   // back-row y offset / slot size
         private const float MinSlot = 56f;
-        private const float MaxSlot = 172f;
+        private const float MaxSlot = 240f;        // fills the board area on 1080-wide canvas
 
         private LevelModel _model;
         private RectTransform _root;
@@ -93,7 +93,11 @@ namespace CozyShelf.UI
 
             float gap = _slot * 0.12f;
             float blockH = _slot * unit;
-            float topY = rect.yMax - _slot * 0.15f;
+            // vertically centre the shelf stack in the board area so small
+            // (shallow) levels do not leave a dead void under the top shelf
+            float stack = shelves * blockH + (shelves - 1) * gap;
+            float topPad = Mathf.Max(_slot * 0.15f, (rect.height - stack) / 2f);
+            float topY = rect.yMax - topPad;
 
             for (int s = 0; s < shelves; s++)
             {

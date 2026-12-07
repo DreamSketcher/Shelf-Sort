@@ -48,5 +48,9 @@
   "room_cat": "Кот",
   "theme_base": "Классика",
   "theme_toys": "Игрушки",
-  "theme_garden": "Сад"
+  "theme_garden": "Сад",
+  "goal_left": "Осталось {0}",
+  "goal_locks": "Замки {0}/{1}",
+  "combo_series": "Серия ×{0}",
+  "combo_fever": "Лихорадка ×{0}!"
 }

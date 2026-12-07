@@ -61,10 +61,16 @@ namespace CozyShelf.Core
         public event Action<FailReason> Lost;
         public event Action<int, int> ComboChanged;        // chain, multiplier
         public event Action<int, int> LockProgress;        // matches, goal
+        public event Action<int, int> ProgressChanged;     // items cleared, total items
         public event Action<int> ShelfUnlocked;            // shelf index
         public event Action<int> TimerChanged;             // seconds left, -1 = off
         public event Action<bool> BusyChanged;
         public event Action SelectionCleared;
+
+        /// <summary>Chain ≥ 3 within the combo window — double coins, hot visuals.</summary>
+        public bool FeverActive =>
+            _chain >= GameConfig.FeverChain &&
+            Time.realtimeSinceStartup - _lastMatchAt <= GameConfig.ComboWindowSeconds;
 
         public GameController(MonoBehaviour host)
         {
@@ -96,6 +102,7 @@ namespace CozyShelf.Core
 
             _view.Build(Model);
             CaptureStartItems();
+            ReportProgress();
             SetBusy(false);
 
             Analytics.Analytics.Event("level_start",
@@ -177,6 +184,10 @@ namespace CozyShelf.Core
 
         private void SetSelected(int shelf, int slot)
         {
+            // switching selection must drop the previous glow, otherwise the
+            // old highlight stays on the board forever (yellow ring bug)
+            if (_selectedShelf >= 0 && (_selectedShelf != shelf || _selectedSlot != slot))
+                _view.SetSelected(_selectedShelf, _selectedSlot, false);
             _selectedShelf = shelf;
             _selectedSlot = slot;
             _view.SetSelected(shelf, slot, true);
@@ -207,6 +218,10 @@ namespace CozyShelf.Core
         private IEnumerator SettleRoutine()
         {
             yield return new WaitForSecondsRealtime(0.12f); // let the move tween land
+            // shelves that still held items when this settle began (bonus bookkeeping)
+            var hadItems = new bool[Model.Shelves.Count];
+            for (int s = 0; s < hadItems.Length; s++)
+                hadItems[s] = Model.Shelves[s].ItemCount() > 0;
             bool progress = true;
             while (progress)
             {
@@ -252,9 +267,28 @@ namespace CozyShelf.Core
                 }
             }
 
+            // shelf-clear bonus: a shelf that had items at settle start is now empty
+            for (int s = 0; s < Model.Shelves.Count; s++)
+            {
+                if (!hadItems[s] || Model.Shelves[s].Locked || !Model.Shelves[s].IsCleared()) continue;
+                Save.SaveSystem.AddCoins(GameConfig.ShelfClearCoins);
+                Sfx.Coin();
+                Vector3 pos = _view != null ? _view.ShelfCenter(s) : Vector3.zero;
+                Effects.BurstWorld(pos, new Color(1f, 0.9f, 0.35f), 10, 90f);
+                Effects.FloatTextWorld(pos, "+" + GameConfig.ShelfClearCoins,
+                    new Color(1f, 0.85f, 0.3f));
+            }
+
             _settleCo = null;
             SetBusy(false);
+            ReportProgress();
             CheckEnd();
+        }
+
+        private void ReportProgress()
+        {
+            if (Model == null) return;
+            ProgressChanged?.Invoke(_startItems - Model.CountItems(), _startItems);
         }
 
         private void RegisterCombo()
@@ -271,7 +305,8 @@ namespace CozyShelf.Core
 
             if (mult >= 2)
             {
-                int bonus = 25 * (mult - 1);
+                bool fever = _chain >= GameConfig.FeverChain;
+                int bonus = 25 * (mult - 1) * (fever ? 2 : 1);
                 Save.SaveSystem.AddCoins(bonus);
                 Vector3 pos = _view != null ? _view.ShelfCenter(0) : Vector3.zero;
                 Effects.ComboPopupWorld(pos, mult);

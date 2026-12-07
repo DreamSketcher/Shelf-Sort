@@ -20,7 +20,9 @@ namespace CozyShelf.UI
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = ReferenceResolution;
-            scaler.matchWidthOrHeight = 0.5f;
+            // width-based scaling: content always fills the screen edge to edge;
+            // the extra height of tall phones is distributed by anchored layouts
+            scaler.matchWidthOrHeight = 0f;
             return canvas;
         }
 

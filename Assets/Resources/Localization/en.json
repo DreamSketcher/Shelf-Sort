@@ -48,5 +48,9 @@
   "room_cat": "Cat",
   "theme_base": "Classic",
   "theme_toys": "Toys",
-  "theme_garden": "Garden"
+  "theme_garden": "Garden",
+  "goal_left": "Left {0}",
+  "goal_locks": "Locks {0}/{1}",
+  "combo_series": "Streak ×{0}",
+  "combo_fever": "FEVER ×{0}!"
 }

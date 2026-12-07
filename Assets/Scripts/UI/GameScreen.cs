@@ -32,6 +32,19 @@ namespace CozyShelf.UI
         private Text[] _boosterBadges = new Text[4];
         private Button[] _boosterButtons = new Button[4];
 
+        // goal row (locks + remaining items) and transient combo chip
+        private RectTransform _goalLockChip;
+        private Text _lockLabel;
+        private RectTransform _pill;
+        private Image _pillFill;
+        private Text _goalLabel;
+        private RectTransform _comboChip;
+        private Image _comboBg;
+        private Text _comboLabel;
+        private float _comboShownAt = -99f;
+        private int _lastCleared;
+        private int _lastTotal;
+
         private int _shownCoins = -1;
         private int _shownLevel = -1;
         private int _shownTimer = -999;
@@ -86,6 +99,56 @@ namespace CozyShelf.UI
                 new Color(0.28f, 0.3f, 0.4f, 0.95f));
             UIFactory.SetAnchors((RectTransform)pause.transform, new Vector2(1, 0.5f),
                 new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-36f, 0), new Vector2(86f, 86f));
+
+            // --- goal row under the HUD: lock chip + remaining-items pill ---
+            var goalRow = UIFactory.Rect("goal", _panel);
+            UIFactory.SetAnchors(goalRow, new Vector2(0.5f, 1), new Vector2(0.5f, 1),
+                new Vector2(0.5f, 1), new Vector2(0, -164f), new Vector2(960f, 46f));
+
+            _goalLockChip = UIFactory.Rect("locks", goalRow);
+            UIFactory.SetAnchors(_goalLockChip, new Vector2(0, 0.5f), new Vector2(0, 0.5f),
+                new Vector2(0, 0.5f), Vector2.zero, new Vector2(170f, 46f));
+            var lockBg = UIFactory.Img(_goalLockChip, "bg", Art.Get("veil"),
+                new Color(0.16f, 0.18f, 0.26f, 0.94f));
+            lockBg.type = Image.Type.Sliced;
+            UIFactory.Stretch((RectTransform)lockBg.transform);
+            var lockIcon = UIFactory.Img(_goalLockChip, "icon", Art.Get("lock"), Color.white);
+            UIFactory.SetAnchors((RectTransform)lockIcon.transform, new Vector2(0, 0.5f),
+                new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12f, 0), new Vector2(30f, 30f));
+            _lockLabel = UIFactory.Label(_goalLockChip, "text", "", 26, Color.white,
+                TextAnchor.MiddleLeft, true);
+            UIFactory.SetAnchors(_lockLabel.rectTransform, new Vector2(0, 0.5f),
+                new Vector2(1, 0.5f), new Vector2(0, 0.5f), new Vector2(50f, 0), new Vector2(-6f, 40f));
+            _goalLockChip.gameObject.SetActive(false);
+
+            _pill = UIFactory.Rect("pill", goalRow);
+            UIFactory.SetAnchors(_pill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), new Vector2(90f, 0), new Vector2(760f, 44f));
+            var pillBg = UIFactory.Img(_pill, "bg", Art.Get("veil"),
+                new Color(0.16f, 0.18f, 0.26f, 0.94f));
+            pillBg.type = Image.Type.Sliced;
+            UIFactory.Stretch((RectTransform)pillBg.transform);
+            _pillFill = UIFactory.Img(_pill, "fill", Art.Get("veil"),
+                new Color(0.42f, 0.78f, 0.45f, 1f));
+            _pillFill.type = Image.Type.Sliced;
+            UIFactory.SetAnchors((RectTransform)_pillFill.transform, new Vector2(0, 0),
+                new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(4f, 0), new Vector2(0f, -8f));
+            _goalLabel = UIFactory.Label(_pill, "text", "", 28, Color.white,
+                TextAnchor.MiddleCenter, true);
+            UIFactory.Stretch(_goalLabel.rectTransform);
+
+            // --- transient combo / fever chip (appears on x2+ matches) ---
+            _comboChip = UIFactory.Rect("combo", _panel);
+            UIFactory.SetAnchors(_comboChip, new Vector2(0.5f, 1), new Vector2(0.5f, 1),
+                new Vector2(0.5f, 1), new Vector2(0, -222f), new Vector2(470f, 62f));
+            _comboBg = UIFactory.Img(_comboChip, "bg", Art.Get("veil"),
+                new Color(1f, 0.92f, 0.55f, 0.96f));
+            _comboBg.type = Image.Type.Sliced;
+            UIFactory.Stretch((RectTransform)_comboBg.transform);
+            _comboLabel = UIFactory.Label(_comboChip, "text", "", 44,
+                new Color(0.55f, 0.25f, 0.15f), TextAnchor.MiddleCenter, true);
+            UIFactory.Stretch(_comboLabel.rectTransform);
+            _comboChip.gameObject.SetActive(false);
         }
 
         private void BuildBoardArea()
@@ -95,7 +158,7 @@ namespace CozyShelf.UI
             _boardRoot.anchorMin = new Vector2(0, 0);
             _boardRoot.anchorMax = new Vector2(1, 1);
             _boardRoot.offsetMin = new Vector2(16f, 300f);
-            _boardRoot.offsetMax = new Vector2(-16f, -164f);
+            _boardRoot.offsetMax = new Vector2(-16f, -218f); // clears HUD + goal row
 
             var boardGo = new GameObject("BoardView", typeof(RectTransform));
             _board = boardGo.AddComponent<BoardView>();
@@ -183,9 +246,19 @@ namespace CozyShelf.UI
             _controller.Won -= OnWin;
             _controller.Lost -= OnFail;
             _controller.TimerChanged -= OnTimer;
+            _controller.ProgressChanged -= OnProgress;
+            _controller.ComboChanged -= OnCombo;
             _controller.Won += OnWin;
             _controller.Lost += OnFail;
             _controller.TimerChanged += OnTimer;
+            _controller.ProgressChanged += OnProgress;
+            _controller.ComboChanged += OnCombo;
+
+            if (_comboChip != null)
+            {
+                _comboShownAt = -99f;
+                _comboChip.gameObject.SetActive(false);
+            }
 
             _controller.StartLevel(level, _board);
 
@@ -219,13 +292,62 @@ namespace CozyShelf.UI
         {
             if (!_panel.gameObject.activeSelf || _controller == null) return;
             RefreshHud();
-            if (_hintLabel.gameObject.activeSelf && _controller.Moves > 0)
+            // tutorial hint stays until the first match (or a few moves), not
+            // until the first move — the player needs to see a triple happen
+            if (_hintLabel.gameObject.activeSelf &&
+                (_controller.Moves > 4 ||
+                 (_controller.Model != null && _controller.Model.UnlockedMatches > 0)))
             {
                 _hintHidden = true;
                 _hintLabel.gameObject.SetActive(false);
                 Transform hintBgT = _panel.Find("hint_bg");
                 if (hintBgT != null) hintBgT.gameObject.SetActive(false);
             }
+
+            if (_comboChip != null && _comboChip.gameObject.activeSelf &&
+                Time.realtimeSinceStartup - _comboShownAt > GameConfig.ComboWindowSeconds)
+                _comboChip.gameObject.SetActive(false);
+        }
+
+        /// <summary>Goal bar: remaining items + lock unlock progress.</summary>
+        private void OnProgress(int cleared, int total)
+        {
+            if (_pill == null) return;
+            _lastCleared = cleared;
+            _lastTotal = total;
+            LevelModel model = _controller != null ? _controller.Model : null;
+            bool hasLocks = model != null && model.HasLocks && !model.AllUnlocked;
+
+            if (_goalLockChip != null)
+            {
+                _goalLockChip.gameObject.SetActive(hasLocks);
+                if (hasLocks)
+                    _lockLabel.text = Loc.TF("goal_locks", model.UnlockedMatches, model.UnlockGoal);
+            }
+
+            float pillW = hasLocks ? 760f : 940f;
+            _pill.anchoredPosition = new Vector2(hasLocks ? 90f : 0f, 0f);
+            _pill.sizeDelta = new Vector2(pillW, 44f);
+
+            float f = total > 0 ? Mathf.Clamp01(cleared / (float)total) : 1f;
+            _pillFill.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Max(0f, (pillW - 8f) * f));
+            _goalLabel.text = Loc.TF("goal_left", Mathf.Max(0, total - cleared));
+        }
+
+        /// <summary>Combo chip: series x2, fever x3 (chain >= 3 = doubled coins).</summary>
+        private void OnCombo(int chain, int mult)
+        {
+            if (mult < 2 || _comboChip == null) return;
+            _comboShownAt = Time.realtimeSinceStartup;
+            bool fever = chain >= GameConfig.FeverChain;
+            _comboChip.gameObject.SetActive(true);
+            _comboLabel.text = Loc.TF(fever ? "combo_fever" : "combo_series", mult);
+            _comboBg.color = fever
+                ? new Color(1f, 0.62f, 0.3f, 0.96f)
+                : new Color(1f, 0.92f, 0.55f, 0.96f);
+            _comboLabel.color = fever ? Color.white : new Color(0.55f, 0.25f, 0.15f);
+            Tween.Run(Tween.Punch(_comboChip, 1.08f, 0.25f));
         }
 
         private void RefreshHud()
@@ -596,6 +718,9 @@ namespace CozyShelf.UI
             _shownLevel = -1;
             _shownCoins = -1;
             _shownTimer = -999;
+            if (_controller != null && _controller.Model != null)
+                OnProgress(_lastCleared, _lastTotal);
+            if (_comboChip != null) _comboChip.gameObject.SetActive(false);
         }
     }
 }
